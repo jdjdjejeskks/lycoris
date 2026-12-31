@@ -20,8 +20,8 @@
       -webkit-user-select: none;
     }
     pre {
-      font-size: calc(100vw / 33);
-      line-height: 1.05;
+      font-size: calc(100vw / 43);
+      line-height: 1.02;
       text-align: center;
     }
   </style>
@@ -39,107 +39,122 @@
     }
 
     const screen = document.getElementById('screen');
-    const W = 54;
-    const H = 34;
-    const CAPTION = "д л я   т е б я";
+    const W = 72;
+    const H = 46;
 
-    // Предгенерируем 3D-облако точек ликориса (стебель, закрученные лепестки, длинные тычинки)
     const points = [];
 
-    // 1. Зеленый стебель и чашелистик
-    for (let i = 0; i <= 45; i++) {
-      const t = i / 45;
-      const y = -1.35 + t * 1.15; // от низа до бутона
-      const bendX = Math.sin(t * 2.2) * 0.05;
-      for (let a = 0; a < 6; a++) {
-        const ang = (a / 6) * Math.PI * 2;
-        const r = 0.032 * (1 - t * 0.25);
+    // 1. Зеленый стебель (плотный и объемный)
+    for (let i = 0; i <= 75; i++) {
+      const t = i / 75;
+      const y = -1.45 + t * 1.25;
+      const bendX = Math.sin(t * 2.0) * 0.04;
+      for (let a = 0; a < 10; a++) {
+        const ang = (a / 10) * Math.PI * 2;
+        const r = 0.034 * (1 - t * 0.2);
         points.push({
           x: bendX + Math.cos(ang) * r,
           y: y,
           z: Math.sin(ang) * r,
           type: 'stem',
-          shade: Math.cos(ang) * 0.5 + 0.5
+          nx: Math.cos(ang),
+          nz: Math.sin(ang)
         });
       }
     }
 
-    // Небольшой светлый прицветник у основания бутона (как на фото)
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      points.push({
-        x: 0.04 + t * 0.08,
-        y: -0.22 - t * 0.28,
-        z: 0.04 + Math.sin(t * 3) * 0.03,
-        type: 'bract',
-        shade: 1 - t * 0.4
-      });
+    // 2. Светлый свисающий прицветник под бутоном (как на референсе)
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32;
+      const width = Math.sin(t * Math.PI) * 0.045;
+      for (let w = -2; w <= 2; w++) {
+        points.push({
+          x: 0.03 + t * 0.07 + (w * 0.008),
+          y: -0.20 - t * 0.34,
+          z: 0.03 + (w / 2) * width,
+          type: 'bract'
+        });
+      }
     }
 
-    // 2. Пышная корона из закрученных алых лепестков (6 соцветий по кругу)
+    // 3. Соцветия ликориса (6 головок по кругу)
     const florets = 6;
     for (let f = 0; f < florets; f++) {
       const baseAngle = (f / florets) * Math.PI * 2;
+
+      // Небольшие зеленовато-желтые цветоножки в центре
+      for (let s = 0; s <= 12; s++) {
+        const t = s / 12;
+        points.push({
+          x: Math.cos(baseAngle) * (0.03 + t * 0.14),
+          y: -0.20 + t * 0.06,
+          z: Math.sin(baseAngle) * (0.03 + t * 0.14),
+          type: 'node'
+        });
+      }
+
+      // Пышные закрученные алые лепестки в центре
       const petalsPerFloret = 5;
-
       for (let p = 0; p < petalsPerFloret; p++) {
-        const pAngle = baseAngle + ((p - 2) * 0.42);
-        const curlDir = (p % 2 === 0) ? 1 : -1;
+        const pAngle = baseAngle + (p - 2) * 0.44;
+        const curlSign = (p % 2 === 0) ? 1 : -1;
 
-        for (let s = 0; s <= 28; s++) {
-          const t = s / 28; // от центра к кончику лепестка
-          // Лепесток сначала идет наружу и вверх, потом закручивается вниз спиралью
-          const r = 0.08 + Math.sin(t * Math.PI * 0.85) * 0.52 - Math.pow(t, 2.5) * 0.14;
-          const y = -0.18 + Math.sin(t * Math.PI * 1.15) * 0.34 - Math.pow(t, 2.2) * 0.22;
-          const twist = pAngle + Math.sin(t * 4.5) * 0.22 * curlDir;
+        for (let s = 0; s <= 55; s++) {
+          const t = s / 55;
+          // Лепесток выходит в сторону и красиво закручивается вниз/внутрь
+          const arch = Math.sin(t * Math.PI * 0.92);
+          const curl = Math.pow(t, 2.3);
+          const r = 0.12 + arch * 0.56 - curl * 0.22;
+          const y = -0.14 + Math.sin(t * Math.PI * 1.2) * 0.34 - curl * 0.28;
+          const twist = pAngle + Math.sin(t * 5.0) * 0.24 * curlSign;
 
-          // Ширина лепестка (3 точки поперек)
-          for (let w = -1; w <= 1; w++) {
-            const widthOffset = w * 0.038 * Math.sin(t * Math.PI);
-            const finalAng = twist + widthOffset;
+          // Ширина лепестка
+          for (let w = -2; w <= 2; w++) {
+            const wFactor = Math.sin(t * Math.PI);
+            const angOff = twist + w * 0.026 * wFactor;
             points.push({
-              x: Math.cos(finalAng) * r,
-              y: y + w * 0.015,
-              z: Math.sin(finalAng) * r,
+              x: Math.cos(angOff) * r,
+              y: y + w * 0.012 * wFactor,
+              z: Math.sin(angOff) * r,
               type: 'petal',
-              shade: 0.35 + 0.65 * Math.sin(t * Math.PI)
+              edge: Math.abs(w) === 2,
+              curvePos: t
             });
           }
         }
       }
 
-      // 3. Длинные изогнутые тычинки (главная фишка паучьего ликориса)
+      // 4. Длинные изогнутые тычинки (сплошные плавные линии)
       const stamensPerFloret = 5;
       for (let st = 0; st < stamensPerFloret; st++) {
-        const stAngle = baseAngle + (st - 2) * 0.36 + (Math.sin(f * 3 + st) * 0.15);
-        const maxLen = 0.88 + ((f + st) % 3) * 0.14;
-        const archHeight = 0.62 + ((st % 2) * 0.18);
+        const stAngle = baseAngle + (st - 2) * 0.38 + Math.sin(f * 2 + st) * 0.14;
+        const reach = 0.92 + ((f + st) % 3) * 0.16;
+        const height = 0.68 + (st % 2) * 0.20;
 
-        for (let s = 0; s <= 38; s++) {
-          const t = s / 38;
-          // Дуга: выходит из центра, идет вбок и плавно загибается вверх
-          const r = 0.1 + Math.pow(t, 0.85) * maxLen;
-          const y = -0.16 + Math.pow(t, 1.65) * archHeight + Math.sin(t * Math.PI) * 0.12;
-          const sway = stAngle + Math.sin(t * 2.8 + st) * 0.18;
+        for (let s = 0; s <= 85; s++) {
+          const t = s / 85;
+          // Характерный изгиб паучьего ликориса: сначала вбок, затем круто вверх
+          const r = 0.14 + Math.pow(t, 0.82) * reach;
+          const y = -0.14 + Math.pow(t, 1.75) * height + Math.sin(t * Math.PI) * 0.08;
+          const sway = stAngle + Math.sin(t * 2.5 + st) * 0.16;
 
           points.push({
             x: Math.cos(sway) * r,
             y: y,
             z: Math.sin(sway) * r,
-            type: s > 35 ? 'tip' : 'stamen',
-            shade: 0.4 + 0.6 * t
+            type: s > 80 ? 'tip' : 'stamen',
+            progress: t
           });
         }
       }
     }
 
-    let angleY = 0;
-    let angleX = 0.18;
+    let angleY = 0.4;
+    let angleX = 0.14;
     let isDragging = false;
     let lastX = 0, lastY = 0;
     let t = 0;
 
-    // Управление вращением пальцем
     window.addEventListener('touchstart', (e) => {
       if (e.touches[0]) {
         isDragging = true;
@@ -154,7 +169,7 @@
         const dx = e.touches[0].clientX - lastX;
         const dy = e.touches[0].clientY - lastY;
         angleY += dx * 0.015;
-        angleX = Math.max(-0.6, Math.min(0.8, angleX + dy * 0.012));
+        angleX = Math.max(-0.55, Math.min(0.75, angleX + dy * 0.012));
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
       }
@@ -165,7 +180,6 @@
     });
 
     function render() {
-      // Буферы глубины (Z-buffer), символов и цветов
       const zBuf = new Float32Array(W * H).fill(-999);
       const charBuf = new Array(W * H).fill(' ');
       const colBuf = new Array(W * H).fill('');
@@ -173,88 +187,81 @@
       const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
       const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
 
-      const scaleX = 23.0;
-      const scaleY = 12.2;
+      const scaleX = 31.0;
+      const scaleY = 16.5;
       const cx = W / 2;
-      const cy = H / 2 + 3.5;
+      const cy = H / 2 + 3.0;
 
       for (let i = 0; i < points.length; i++) {
         const p = points[i];
 
-        // Легкое покачивание кончиков тычинок как на ветру
         let px = p.x;
         let py = p.y;
         let pz = p.z;
+
+        // Легкое дыхание тычинок
         if (p.type === 'stamen' || p.type === 'tip') {
-          const wave = Math.sin(t * 2.2 + p.x * 4 + p.z * 4) * 0.025;
+          const wave = Math.sin(t * 2.0 + p.x * 3.5 + p.z * 3.5) * 0.02 * p.progress;
           px += wave;
-          py += wave * 0.6;
+          py += wave * 0.5;
         }
 
-        // 3D-поворот вокруг оси Y
         const x1 = px * cosY - pz * sinY;
         const z1 = px * sinY + pz * cosY;
 
-        // 3D-поворот вокруг оси X
         const y2 = py * cosX - z1 * sinX;
         const z2 = py * sinX + z1 * cosX;
 
-        // Перспектива
-        const fov = 3.2;
-        const invZ = fov / (fov + z2 + 1.2);
+        const fov = 3.4;
+        const invZ = fov / (fov + z2 + 1.3);
 
         const sx = Math.round(cx + x1 * scaleX * invZ);
         const sy = Math.round(cy - y2 * scaleY * invZ);
 
-        if (sx >= 0 && sx < W && sy >= 2 && sy < H) {
+        if (sx >= 0 && sx < W && sy >= 0 && sy < H) {
           const idx = sy * W + sx;
           if (invZ > zBuf[idx]) {
             zBuf[idx] = invZ;
 
-            // Освещение зависит от глубины Z (передний план ярче, задний темнее)
-            const depthLight = Math.max(0, Math.min(1, (z2 + 0.9) / 1.8));
+            // Яркость по глубине (передние лепестки сочные, задние темнее, но читаемые)
+            const depth = Math.max(0, Math.min(1, (z2 + 1.0) / 2.0));
 
             if (p.type === 'stem') {
-              charBuf[idx] = depthLight > 0.5 ? '|' : ':';
-              colBuf[idx] = depthLight > 0.55 ? '#9ccc65' : '#558b2f';
+              charBuf[idx] = depth > 0.45 ? '|' : ':';
+              colBuf[idx] = depth > 0.5 ? '#aed581' : '#689f38';
             } else if (p.type === 'bract') {
               charBuf[idx] = '/';
-              colBuf[idx] = '#d7ccc8';
+              colBuf[idx] = '#e6ee9c';
+            } else if (p.type === 'node') {
+              charBuf[idx] = '+';
+              colBuf[idx] = '#c5e1a5';
             } else if (p.type === 'petal') {
-              if (depthLight > 0.72) {
+              if (depth > 0.72 && !p.edge) {
                 charBuf[idx] = '@';
                 colBuf[idx] = '#ff1744';
-              } else if (depthLight > 0.48) {
+              } else if (depth > 0.50) {
                 charBuf[idx] = '#';
                 colBuf[idx] = '#d50000';
-              } else if (depthLight > 0.25) {
+              } else if (depth > 0.28) {
                 charBuf[idx] = '*';
-                colBuf[idx] = '#8e0000';
+                colBuf[idx] = '#9b0000';
               } else {
                 charBuf[idx] = ':';
-                colBuf[idx] = '#4a0000';
+                colBuf[idx] = '#630000';
               }
             } else if (p.type === 'stamen') {
-              charBuf[idx] = depthLight > 0.55 ? '~' : '.';
-              colBuf[idx] = depthLight > 0.6 ? '#ff5252' : (depthLight > 0.3 ? '#b71c1c' : '#5c0000');
+              charBuf[idx] = depth > 0.5 ? '~' : '-';
+              colBuf[idx] = depth > 0.6 ? '#ff5252' : (depth > 0.32 ? '#c62828' : '#7f0000');
             } else if (p.type === 'tip') {
               charBuf[idx] = '*';
-              colBuf[idx] = '#ff8a80';
+              colBuf[idx] = depth > 0.4 ? '#ff8a80' : '#b71c1c';
             }
           }
         }
       }
 
-      // Собираем кадр в HTML
       let html = '';
-      const pad = Math.max(0, Math.floor((W - CAPTION.length) / 2));
-
       for (let y = 0; y < H; y++) {
-        if (y === 1) {
-          html += ' '.repeat(pad) + `<span style="color:#ff5252;letter-spacing:1px">${CAPTION}</span>\n`;
-          continue;
-        }
-
         let curCol = '';
         let buf = '';
         for (let x = 0; x < W; x++) {
@@ -278,7 +285,7 @@
 
     setInterval(() => {
       if (!isDragging) {
-        angleY += 0.035; // Плавное авто-вращение
+        angleY += 0.03;
       }
       t += 0.05;
       render();
