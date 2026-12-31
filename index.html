@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lycoris 3D</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #000000;
+      color: #ffffff;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      font-family: 'Courier New', Courier, monospace;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    pre {
+      font-size: calc(100vw / 33);
+      line-height: 1.05;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <pre id="screen"></pre>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#000000');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#000000');
+    }
+
+    const screen = document.getElementById('screen');
+    const W = 54;
+    const H = 34;
+    const CAPTION = "д л я   т е б я";
+
+    // Предгенерируем 3D-облако точек ликориса (стебель, закрученные лепестки, длинные тычинки)
+    const points = [];
+
+    // 1. Зеленый стебель и чашелистик
+    for (let i = 0; i <= 45; i++) {
+      const t = i / 45;
+      const y = -1.35 + t * 1.15; // от низа до бутона
+      const bendX = Math.sin(t * 2.2) * 0.05;
+      for (let a = 0; a < 6; a++) {
+        const ang = (a / 6) * Math.PI * 2;
+        const r = 0.032 * (1 - t * 0.25);
+        points.push({
+          x: bendX + Math.cos(ang) * r,
+          y: y,
+          z: Math.sin(ang) * r,
+          type: 'stem',
+          shade: Math.cos(ang) * 0.5 + 0.5
+        });
+      }
+    }
+
+    // Небольшой светлый прицветник у основания бутона (как на фото)
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      points.push({
+        x: 0.04 + t * 0.08,
+        y: -0.22 - t * 0.28,
+        z: 0.04 + Math.sin(t * 3) * 0.03,
+        type: 'bract',
+        shade: 1 - t * 0.4
+      });
+    }
+
+    // 2. Пышная корона из закрученных алых лепестков (6 соцветий по кругу)
+    const florets = 6;
+    for (let f = 0; f < florets; f++) {
+      const baseAngle = (f / florets) * Math.PI * 2;
+      const petalsPerFloret = 5;
+
+      for (let p = 0; p < petalsPerFloret; p++) {
+        const pAngle = baseAngle + ((p - 2) * 0.42);
+        const curlDir = (p % 2 === 0) ? 1 : -1;
+
+        for (let s = 0; s <= 28; s++) {
+          const t = s / 28; // от центра к кончику лепестка
+          // Лепесток сначала идет наружу и вверх, потом закручивается вниз спиралью
+          const r = 0.08 + Math.sin(t * Math.PI * 0.85) * 0.52 - Math.pow(t, 2.5) * 0.14;
+          const y = -0.18 + Math.sin(t * Math.PI * 1.15) * 0.34 - Math.pow(t, 2.2) * 0.22;
+          const twist = pAngle + Math.sin(t * 4.5) * 0.22 * curlDir;
+
+          // Ширина лепестка (3 точки поперек)
+          for (let w = -1; w <= 1; w++) {
+            const widthOffset = w * 0.038 * Math.sin(t * Math.PI);
+            const finalAng = twist + widthOffset;
+            points.push({
+              x: Math.cos(finalAng) * r,
+              y: y + w * 0.015,
+              z: Math.sin(finalAng) * r,
+              type: 'petal',
+              shade: 0.35 + 0.65 * Math.sin(t * Math.PI)
+            });
+          }
+        }
+      }
+
+      // 3. Длинные изогнутые тычинки (главная фишка паучьего ликориса)
+      const stamensPerFloret = 5;
+      for (let st = 0; st < stamensPerFloret; st++) {
+        const stAngle = baseAngle + (st - 2) * 0.36 + (Math.sin(f * 3 + st) * 0.15);
+        const maxLen = 0.88 + ((f + st) % 3) * 0.14;
+        const archHeight = 0.62 + ((st % 2) * 0.18);
+
+        for (let s = 0; s <= 38; s++) {
+          const t = s / 38;
+          // Дуга: выходит из центра, идет вбок и плавно загибается вверх
+          const r = 0.1 + Math.pow(t, 0.85) * maxLen;
+          const y = -0.16 + Math.pow(t, 1.65) * archHeight + Math.sin(t * Math.PI) * 0.12;
+          const sway = stAngle + Math.sin(t * 2.8 + st) * 0.18;
+
+          points.push({
+            x: Math.cos(sway) * r,
+            y: y,
+            z: Math.sin(sway) * r,
+            type: s > 35 ? 'tip' : 'stamen',
+            shade: 0.4 + 0.6 * t
+          });
+        }
+      }
+    }
+
+    let angleY = 0;
+    let angleX = 0.18;
+    let isDragging = false;
+    let lastX = 0, lastY = 0;
+    let t = 0;
+
+    // Управление вращением пальцем
+    window.addEventListener('touchstart', (e) => {
+      if (e.touches[0]) {
+        isDragging = true;
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+        if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
+      }
+    });
+
+    window.addEventListener('touchmove', (e) => {
+      if (isDragging && e.touches[0]) {
+        const dx = e.touches[0].clientX - lastX;
+        const dy = e.touches[0].clientY - lastY;
+        angleY += dx * 0.015;
+        angleX = Math.max(-0.6, Math.min(0.8, angleX + dy * 0.012));
+        lastX = e.touches[0].clientX;
+        lastY = e.touches[0].clientY;
+      }
+    });
+
+    window.addEventListener('touchend', () => {
+      isDragging = false;
+    });
+
+    function render() {
+      // Буферы глубины (Z-buffer), символов и цветов
+      const zBuf = new Float32Array(W * H).fill(-999);
+      const charBuf = new Array(W * H).fill(' ');
+      const colBuf = new Array(W * H).fill('');
+
+      const cosY = Math.cos(angleY), sinY = Math.sin(angleY);
+      const cosX = Math.cos(angleX), sinX = Math.sin(angleX);
+
+      const scaleX = 23.0;
+      const scaleY = 12.2;
+      const cx = W / 2;
+      const cy = H / 2 + 3.5;
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+
+        // Легкое покачивание кончиков тычинок как на ветру
+        let px = p.x;
+        let py = p.y;
+        let pz = p.z;
+        if (p.type === 'stamen' || p.type === 'tip') {
+          const wave = Math.sin(t * 2.2 + p.x * 4 + p.z * 4) * 0.025;
+          px += wave;
+          py += wave * 0.6;
+        }
+
+        // 3D-поворот вокруг оси Y
+        const x1 = px * cosY - pz * sinY;
+        const z1 = px * sinY + pz * cosY;
+
+        // 3D-поворот вокруг оси X
+        const y2 = py * cosX - z1 * sinX;
+        const z2 = py * sinX + z1 * cosX;
+
+        // Перспектива
+        const fov = 3.2;
+        const invZ = fov / (fov + z2 + 1.2);
+
+        const sx = Math.round(cx + x1 * scaleX * invZ);
+        const sy = Math.round(cy - y2 * scaleY * invZ);
+
+        if (sx >= 0 && sx < W && sy >= 2 && sy < H) {
+          const idx = sy * W + sx;
+          if (invZ > zBuf[idx]) {
+            zBuf[idx] = invZ;
+
+            // Освещение зависит от глубины Z (передний план ярче, задний темнее)
+            const depthLight = Math.max(0, Math.min(1, (z2 + 0.9) / 1.8));
+
+            if (p.type === 'stem') {
+              charBuf[idx] = depthLight > 0.5 ? '|' : ':';
+              colBuf[idx] = depthLight > 0.55 ? '#9ccc65' : '#558b2f';
+            } else if (p.type === 'bract') {
+              charBuf[idx] = '/';
+              colBuf[idx] = '#d7ccc8';
+            } else if (p.type === 'petal') {
+              if (depthLight > 0.72) {
+                charBuf[idx] = '@';
+                colBuf[idx] = '#ff1744';
+              } else if (depthLight > 0.48) {
+                charBuf[idx] = '#';
+                colBuf[idx] = '#d50000';
+              } else if (depthLight > 0.25) {
+                charBuf[idx] = '*';
+                colBuf[idx] = '#8e0000';
+              } else {
+                charBuf[idx] = ':';
+                colBuf[idx] = '#4a0000';
+              }
+            } else if (p.type === 'stamen') {
+              charBuf[idx] = depthLight > 0.55 ? '~' : '.';
+              colBuf[idx] = depthLight > 0.6 ? '#ff5252' : (depthLight > 0.3 ? '#b71c1c' : '#5c0000');
+            } else if (p.type === 'tip') {
+              charBuf[idx] = '*';
+              colBuf[idx] = '#ff8a80';
+            }
+          }
+        }
+      }
+
+      // Собираем кадр в HTML
+      let html = '';
+      const pad = Math.max(0, Math.floor((W - CAPTION.length) / 2));
+
+      for (let y = 0; y < H; y++) {
+        if (y === 1) {
+          html += ' '.repeat(pad) + `<span style="color:#ff5252;letter-spacing:1px">${CAPTION}</span>\n`;
+          continue;
+        }
+
+        let curCol = '';
+        let buf = '';
+        for (let x = 0; x < W; x++) {
+          const idx = y * W + x;
+          const ch = charBuf[idx];
+          const col = colBuf[idx];
+          if (col === curCol) {
+            buf += ch;
+          } else {
+            if (buf) html += curCol ? `<span style="color:${curCol}">${buf}</span>` : buf;
+            curCol = col;
+            buf = ch;
+          }
+        }
+        if (buf) html += curCol ? `<span style="color:${curCol}">${buf}</span>` : buf;
+        html += '\n';
+      }
+
+      screen.innerHTML = html;
+    }
+
+    setInterval(() => {
+      if (!isDragging) {
+        angleY += 0.035; // Плавное авто-вращение
+      }
+      t += 0.05;
+      render();
+    }, 50);
+  </script>
+</body>
+</html>
